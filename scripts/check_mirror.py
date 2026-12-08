@@ -35,7 +35,32 @@ TRACKING_TITLE_PREFIX = "Upstream sync:"
 def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     """Run a shell command and return the completed process."""
     print(f"$ {' '.join(cmd)}", flush=True)
-    return subprocess.run(cmd, capture_output=True, text=True, check=True)
+    result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        # Surface the tool's own message; check=True alone hides it.
+        print(result.stdout, end="", flush=True)
+        print(result.stderr, end="", file=sys.stderr, flush=True)
+        result.check_returncode()
+    return result
+
+
+def ensure_label(gh_repo: str) -> None:
+    """Create the tracking label, or refresh it if it already exists."""
+    run(
+        [
+            "gh",
+            "label",
+            "create",
+            TRACKING_LABEL,
+            "--repo",
+            gh_repo,
+            "--color",
+            "c5def5",
+            "--description",
+            "Unported upstream TimeSeriesEcon.jl changes",
+            "--force",
+        ]
+    )
 
 
 def clone_upstream(workdir: Path) -> Path:
@@ -129,6 +154,7 @@ def upsert_tracking_issue(
 
     existing = find_existing_issue(gh_repo)
     if existing is None:
+        ensure_label(gh_repo)
         run(
             [
                 "gh",
